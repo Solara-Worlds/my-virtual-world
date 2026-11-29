@@ -45,6 +45,7 @@ export function checkItem(b, f, level, it, ignoreId = null) {
   const def = CATALOG[it.t];
   if (!def) return 'Unknown item type';
   if (def.fixed || it.t === 'door') return 'That is part of the building';
+  if (it.t === 'household_radio' && b.type === 'park') return 'Household radios belong indoors';
   if (KITCHEN_PIECE(it.t) && !kitchenFloor(b, f, level)) return KITCHEN_WHY;
   if (![it.x, it.z, it.r].every(Number.isFinite)) return 'Bad position';
   const bb = itemAABB(it, def.rect), ib = interiorBounds(b);

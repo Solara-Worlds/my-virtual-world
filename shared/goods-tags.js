@@ -39,7 +39,7 @@ export const NATIVE_SUB = {
     Armchairs: 'armchair boucle_chair shell_chair club_chair beanbag pouf', Tables: 'coffee_table stone_table side_lamp_table fire_table table_two table_four highboy',
     Rugs: 'rug organic_rug', Lighting: 'floor_lantern arc_lamp wall_sconce cove_light',
     Decor: 'twist_sculpture stone_stack ring_sculpture vase_set art_panel slat_screen wall_niche wall_slats fireplace bookcase',
-    Plants: 'planter_box planter_palm olive_tree', Bars: 'lounge_bar back_bar island_bar round_bar drink_ledge', Stage: 'lounge_stage', TV: 'tv_stand' },
+    Plants: 'planter_box planter_palm olive_tree', Bars: 'lounge_bar back_bar island_bar round_bar drink_ledge', Stage: 'lounge_stage', TV: 'tv_stand', Audio: 'household_radio' },
   Decor: { Plants: 'plant plant_tall', Lighting: 'floor_lamp', Screens: 'flight_board' },
   Fun: { Games: 'pingpong', Music: 'piano', Dance: 'dance_floor' },
   Arcade: { Machines: 'arcade claw_machine skeeball hoop_shot pinball racing_sim dance_machine whack_mole boxer photo_booth mech_bull giant_joystick',
@@ -69,7 +69,7 @@ export const NATIVE_TAGS = {
   plant: 'plant plant_tall planter_box planter_palm olive_tree cafe_palm hanging_ivy plant_wall hedge_planter flower_bed vine_trellis royal_palm tree tree_pine bush flowers stone_urn',
   lamp: 'floor_lamp arc_lamp floor_lantern side_lamp_table wall_sconce cafe_sconce edison_pendants paper_pendant',
   decor: 'twist_sculpture stone_stack ring_sculpture vase_set art_panel poster_frame gilt_mirror globe_stand birdcage fountain_tiered wall_niche',
-  book: 'bookshelf bookcase library_wall bookshelf_divider newspaper_rack', electronics: 'tv_wall printer server_rack studio_monitors tv_stand',
+  book: 'bookshelf bookcase library_wall bookshelf_divider newspaper_rack', electronics: 'tv_wall printer server_rack studio_monitors tv_stand household_radio',
   sport: 'weights treadmill yoga_mat', media: 'vinyl_wall record_crate', 'food-pack': 'bean_sacks', drink: 'cold_brew_tower back_bar',
   clothing: 'clothes_rack', shoe: 'shoe_wall shoe_plinth', candle: 'fire_table',
 };

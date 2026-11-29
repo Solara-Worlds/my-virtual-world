@@ -38,7 +38,7 @@ export const ICON = {
   sign_stand: '🪧', sign_stand_wide: '🪧', sign_wall: '🖼️', sign_wall_tall: '🖼️',
   desk: '🖥️', desk_l: '🖥️', desk_exec: '💼', standing_desk: '🧍', meeting_table: '🤝', whiteboard: '📋', tv_wall: '📺', printer: '🖨️',
   bookshelf: '📚', filing: '🗄️', phone_booth: '☎️', server_rack: '💾', reception: '🛎️', sofa: '🛋️', sofa_l: '🛋️', armchair: '💺',
-  beanbag: '🟤', coffee_table: '☕', rug: '🟫', tv_stand: '📺', kitchen: '🍳', counter: '🥣', fridge: '🧊', coffee_machine: '☕',
+  beanbag: '🟤', coffee_table: '☕', rug: '🟫', tv_stand: '📺', household_radio: '📻', kitchen: '🍳', counter: '🥣', fridge: '🧊', coffee_machine: '☕',
   water_cooler: '💧', vending: '🥤', dining_table: '🍽️', cafe_table: '🪑', cafe_table4: '🪑', bar_counter: '🍸', cafe_counter: '🧁',
   shop_shelf: '🛒', clothes_rack: '👗', checkout: '💳', display: '🏷️', shoe_wall: '👟', shoe_plinth: '✨', treadmill: '🏃', weights: '🏋️', yoga_mat: '🧘', lockers: '🔒',
   bed_double: '🛏️', bed_single: '🛏️', nightstand: '💡', wardrobe: '👔', shower: '🚿', sink: '🚰', toilet: '🚽', bathtub: '🛁', desk_home: '💻', mailboxes: '📬',

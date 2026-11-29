@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { CATALOG, TYPE_LIST, CATEGORIES } from '../shared/catalog.js';
+import { CATALOG, TYPE_LIST, CATEGORIES, FORK_FURNITURE_TYPES } from '../shared/catalog.js';
 import { EDIT_TYPES } from '../shared/edit.js';
 import { GOODS_LIB, GOODS_ITEMS, ABO_DRESS, goodsFiles } from '../shared/goods-items.js';
 import { GOODS_ROWS, GOODS_ABO_FIX } from '../shared/goods-catalog.js';
@@ -28,8 +28,10 @@ test('the goods are appended: earlier types, their order and ids unchanged', () 
   const first = TYPE_LIST.findIndex(t => CATALOG[t].goods);
   assert.equal(first, PREFIX_N, 'the goods start after the 7,842 earlier types');
   assert.equal(crypto.createHash('sha1').update(TYPE_LIST.slice(0, first).join('\n')).digest('hex'), PREFIX_SHA1, 'earlier types and order unchanged');
-  assert.ok(TYPE_LIST.slice(first).every(t => CATALOG[t].goods), 'nothing but goods after them');
-  assert.equal(TYPE_LIST.length, first + GOODS_LIB.length);
+  const goodsEnd = first + GOODS_LIB.length;
+  assert.ok(TYPE_LIST.slice(first, goodsEnd).every(t => CATALOG[t].goods), 'upstream goods stay contiguous');
+  assert.deepEqual(TYPE_LIST.slice(goodsEnd), FORK_FURNITURE_TYPES, 'fork additions follow every upstream type');
+  assert.deepEqual(TYPE_LIST.slice(first, goodsEnd), GOODS_LIB.map(x => x.t), 'existing goods retain their numeric IDs');
   // the goods' own order is the pinned map's
   const pinned = readJson('tools/goods-ids.json').ids.map(l => l.split(' '));
   const short = new Map(pinned.map(([src, sid, s]) => [`${src} ${sid}`, src === 'g' ? s : sid]));
@@ -83,7 +85,7 @@ test('every goods item: neutral name and id, sub-group, size class, tags, size',
 });
 
 test('every placeable piece has a size class, tags and a sub-group', () => {
-  const natives = TYPE_LIST.slice(0, TYPE_LIST.findIndex(t => CATALOG[t].abo));
+  const natives = [...TYPE_LIST.slice(0, TYPE_LIST.findIndex(t => CATALOG[t].abo)), ...FORK_FURNITURE_TYPES];
   const listed = Object.entries(NATIVE_SUB).flatMap(([cat, subs]) => Object.values(subs).flatMap(ts => ts.split(' ').map(t => [t, cat])));
   assert.equal(new Set(listed.map(([t]) => t)).size, listed.length, 'each MVW type listed once');
   assert.deepEqual(listed.map(([t]) => t).sort(), [...natives].sort(), 'every MVW type has a sub-group');

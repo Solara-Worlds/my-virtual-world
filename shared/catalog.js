@@ -459,6 +459,11 @@ export const CATALOG = {
 Object.assign(CATALOG, ABO_ITEMS);
 // then the goods (shared/goods-items.js: small things for tables, counters and shelves; 'g:<id>' and 'a:<id>'), appended
 Object.assign(CATALOG, GOODS_ITEMS);
+// Solara fork additions are appended AFTER all upstream furniture and goods.
+// TYPE_LIST is index-coded: never move existing types to make room for new ones.
+export const FORK_FURNITURE_TYPES = Object.freeze(['household_radio']);
+CATALOG.household_radio = { name: 'Household Radio', cat: 'Lounge', h: 0.95,
+  rect: [-0.42, -0.22, 0.42, 0.22], tint: true, slots: [] };
 // every piece's size class, goods tags and sub-group (shared/goods-tags.js)
 applyKinds(CATALOG, ABO_KINDS);
 

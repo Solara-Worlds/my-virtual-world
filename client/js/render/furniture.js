@@ -1044,6 +1044,31 @@ addLoungeFurniture(D);   // the lounge's pieces (render/furniture-lounge.js)
 addCafeFurniture(D);   // the café's pieces (render/furniture-cafe.js)
 addClubFurniture(D);   // the night club's pieces (render/furniture-club.js)
 addStudioFurniture(D);   // the radio studio's pieces (render/furniture-studio.js)
+// Floor-standing retro receiver with an integrated cabinet. +z faces the listener.
+// The dark dial is deliberately unlit until playback controls are implemented.
+D.household_radio = f => {
+  f.col('#343239');
+  for (const x of [-0.31, 0.31]) for (const z of [-0.15, 0.15])
+    f.box(x - 0.035, 0, z - 0.035, x + 0.035, 0.12, z + 0.035);
+  f.tint('#c5b6a4');
+  f.box(-0.40, 0.12, -0.20, 0.40, 0.70, 0.20);
+  f.col('#26292d');
+  f.box(-0.37, 0.70, -0.19, 0.37, 0.92, 0.19);
+  f.col('#7b7268');
+  f.box(-0.39, 0.92, -0.20, 0.39, 0.95, 0.20);
+  f.col('#181b20');
+  f.box(-0.34, 0.22, 0.20, 0.34, 0.61, 0.21);
+  f.col('#55504a');
+  for (let y = 0.25; y < 0.59; y += 0.035)
+    f.box(-0.32, y, 0.21, 0.32, y + 0.012, 0.218);
+  f.col('#11191b');
+  f.box(-0.28, 0.78, 0.19, 0.12, 0.87, 0.205);
+  f.col('#84938f');
+  for (let x = -0.25; x < 0.11; x += 0.05)
+    f.box(x, 0.80, 0.205, x + 0.006, 0.83, 0.208);
+  f.col('#b1aaa0');
+  f.box(0.18, 0.78, 0.19, 0.27, 0.87, 0.219);
+};
 export const FURN_DEF = D;
 
 // MVW's own things on a piece drawn with an Amazon model (shared/abo-replace.js props): the monitor, keyboard and mug on a

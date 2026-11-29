@@ -18,9 +18,12 @@ import { STATIONS, stationById, stationTracks, onAir, RADIO, breakLines, talking
 import { getJSON } from '../core/net.js';
 import { auth } from '../core/auth.js';
 import { toLocal, inRect } from '/shared/geom.js';
+import { audibleReceiver } from '/shared/household-radio.js';
 
 const KEY = 'mvw.radio';   // (the station last tuned to, on this device)
 let app = null, room = null, el = null, cur = null, lastT = 0, inside = false, identAt = '', bar = null, btn = null, shut = 0, on = true, aboard = false;
+let household = null;
+const receiverGain = () => household?.gain ?? 1;
 const OPEN_MS = 6000;   // (phones: how long the panel stays open after the last touch)
 // the hosts (server/radio/): who hosts each station, the breaks written for the slots coming up; the break on air
 const R = { stations: null, hosts: new Map(), breaks: new Map(), loadedAt: 0 }; let brk = null;
@@ -33,7 +36,7 @@ const save = v => { try { localStorage.setItem(KEY, v); } catch { /* private mod
 /** The station the radio plays: the one last tuned to, else (a world without it) the world's first. */
 const tuned = () => stationById(saved(), list()) || (R.stations ? list()[0] || null : null);
 /** What is on: its studio's station in a studio, else the tuned station while the radio is on. */
-const playingSt = () => room ? room.st : on ? tuned() : null;
+const playingSt = () => room ? room.st : household ? household.st : on ? tuned() : null;
 
 export function init(a) {
   app = a;
@@ -41,7 +44,7 @@ export function init(a) {
   bus.on('sound', () => tick(true));
   window.addEventListener('keydown', e => {
     if (e.code !== 'KeyR' || e.repeat || !inside || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
-    if (room) return;   // (a studio plays its own station)
+    if (room || household) return;   // (shared receivers are not tuned by the personal car keys)
     if (e.shiftKey) step(1); else setOn(!on);
   });
   setTimeout(loadHosts, 4000);   // (the hosts: the Radio Station's ON AIR sign shows them, render/radio-station.js)
@@ -52,7 +55,7 @@ export function init(a) {
     paint();
   });
   a.radio = {
-    get playing() { return !!cur && !cur.dead && inside && (room || on) && level('radio') > 0; }, get room() { return room && { station: room.st.id, name: room.st.name, mod: room.m.id }; },
+    get playing() { return !!cur && !cur.dead && inside && (room || household || on) && level('radio') > 0; }, get room() { return room && { station: room.st.id, name: room.st.name, mod: room.m.id }; },
     get on() { return on; }, toggle: () => setOn(!on),
     get station() { return on ? tuned()?.id || saved() : 'off'; }, get now() { return cur && { kind: cur.kind, track: cur.track?.id || null, title: cur.track?.title || null, station: cur.st }; },
     get drift() { return cur?.el && cur.want != null ? +(cur.el.currentTime - cur.want).toFixed(2) : null; },
@@ -88,6 +91,19 @@ function studioHere() {
     if (st) return { st, m, b: Ls.b, f: Ls.f };
   }
   return null;
+}
+/** Only an active player physically on the receiver's floor may hear it. Never use an
+ * explore-mode camera to listen through the city. Studios and vehicles take priority. */
+function householdHere() {
+  const P = app.player, W = S.world;
+  if (!P?.active || !Number.isSafeInteger(P.ctx) || P.ctx < 0 || !W || !R.stations) return null;
+  const b = P.ctx >> 6, f = P.ctx & 63, B = W.buildings[b];
+  if (!B || B.gone || B.type === 'park' || f >= B.floors) return null;
+  const L = W.levels[B.lv[f]];
+  if (!L) return null;
+  const loc = toLocal(B, P.x, P.z);
+  const a = audibleReceiver(L, loc.x, loc.z, id => !!stationById(id, R.stations));
+  return a && { st: stationById(a.state.station, R.stations), gain: a.gain, key: `${b}:${f}:${a.item.id}` };
 }
 /** The next (dir 1) or previous (-1) station, turning the radio on. */
 function step(dir) {
@@ -146,21 +162,24 @@ function startSong(st, air) {
     if (c.dead) return;
     const now = onAir(stationTracks(S.music.tracks.values(), st), st.id, app.net.realNow(), st.order, talkOf(st).every);
     a.currentTime = Math.max(0, now?.kind === 'song' && now.track.id === c.track.id ? now.at : air.at);
-    a.play().then(() => { if (!c.dead) c.g.gain.setTargetAtTime(1, ctx.currentTime, RADIO.crossfade / 3); }).catch(() => { c.dead = true; });
+    a.play().then(() => { if (!c.dead) c.g.gain.setTargetAtTime(receiverGain(), ctx.currentTime, RADIO.crossfade / 3); }).catch(() => { c.dead = true; });
   }, { once: true });
   a.addEventListener('error', () => { c.dead = true; }, { once: true });
   return c;
 }
 function tick() {
   const fx = app.sfx, was = inside;
-  const wasRoom = room?.m.id;
+  const wasRoom = room?.m.id, wasHousehold = household?.key, wasStation = playingSt()?.id;
   const veh = vehicleOn();
   if (veh && !aboard) on = true;   // (getting in: the radio is on)
   aboard = veh;
   room = veh ? null : studioHere();
-  inside = veh || !!room;
-  if (was !== inside || wasRoom !== room?.m.id) paint();
+  household = veh || room ? null : householdHere();
+  inside = veh || !!room || !!household;
   const st = playingSt();
+  const homeChanged = wasHousehold !== household?.key || (!!household && wasStation !== st?.id);
+  if (homeChanged) { if (cur) stop(0.1); endBreak(); identAt = ''; }
+  if (was !== inside || wasRoom !== room?.m.id || homeChanged) paint();
   if (!inside || !st || !fx?.ready || !S.music?.ready || level('radio') === 0 || document.hidden) { if (cur) stop(inside ? 0.6 : 1.2); endBreak(); return; }
   if (performance.now() - R.loadedAt > 60000) { R.loadedAt = performance.now(); loadHosts(); }
   const songs = stationTracks(S.music.tracks.values(), st), t = app.net.realNow(), air = onAir(songs, st.id, t, st.order, talkOf(st).every);
@@ -168,7 +187,7 @@ function tick() {
   if (air.kind === 'ident') {
     if (cur?.kind === 'song') stop(1.2);
     const k = `${st.id}:${air.round}:${air.i}`;
-    if (identAt !== k && air.at < 2.5 && st.ident) { identAt = k; fx.play(`ident-${st.id}`, { kind: 'radio', space: 'any', gain: 0.9, vary: 0 }); }
+    if (identAt !== k && air.at < 2.5 && st.ident) { identAt = k; fx.play(`ident-${st.id}`, { kind: 'radio', space: 'any', gain: 0.9 * receiverGain(), vary: 0 }); }
     if (!cur || cur.kind !== 'ident') cur = { kind: 'ident', st: st.id, dead: false };
     paint(); return;
   }
@@ -179,7 +198,8 @@ function tick() {
   // keep to the station's clock (a slow network, a busy page): seek when more than a second and a half out
   cur.want = air.at;
   hostBreak(st, t);
-  if (cur.g) cur.g.gain.setTargetAtTime(brk ? DUCK : 1, app.sfx.ctx.currentTime, brk ? 0.25 : 0.8);
+  if (cur.g) cur.g.gain.setTargetAtTime((brk && !brk.silent ? DUCK : 1) * receiverGain(), app.sfx.ctx.currentTime, brk ? 0.25 : 0.3);
+  if (brk?.g) brk.g.gain.setTargetAtTime(receiverGain(), app.sfx.ctx.currentTime, 0.2);
   const a = cur.el;
   if (a && !a.paused && a.readyState >= 2 && Math.abs(a.currentTime - air.at) > 1.5) a.currentTime = air.at;
   if (a?.paused && a.readyState >= 2 && !cur.dead) a.play().catch(() => {});
@@ -235,7 +255,7 @@ function startBreak(st, b, L, i, into) {
   setTimeout(() => { if (brk === k) next(); }, ((l.t1 - l.t0) * (l.audio ? 1 : 1.6) - into + 6) * 1000);   // (a voice that never says it finished; the free voice reads slower than the estimate)
   if (l.audio) {
     const ctx = app.sfx.ctx, a = new Audio(); a.crossOrigin = 'anonymous'; a.src = l.audio;
-    const g = chainFor(st), src = ctx.createMediaElementSource(a); src.connect(g); g.gain.value = 1;
+    const g = chainFor(st), src = ctx.createMediaElementSource(a); src.connect(g); g.gain.value = receiverGain();
     Object.assign(k, { el: a, g, src });
     a.addEventListener('loadedmetadata', () => { try { a.currentTime = into; } catch { /* the start */ } a.play().catch(() => a.dispatchEvent(new Event('error'))); }, { once: true });
     a.addEventListener('ended', next, { once: true });
@@ -244,6 +264,9 @@ function startBreak(st, b, L, i, into) {
     return;
   }
   const SS = window.speechSynthesis;
+  // Browser speech synthesis bypasses WebAudio and cannot track distance. Skip unrecorded
+  // household announcements rather than playing them at an incorrect volume or location.
+  if (household) { k.silent = true; setTimeout(next, Math.max(0, l.t1 - l.t0 - into) * 1000); return; }
   if (!SS || into > 3) { setTimeout(next, Math.max(0, l.t1 - l.t0 - into) * 1000); return; }   // (joined mid-line: wait for the next)
   // the free voice (2026-10-27: the host was never heard): the line read sentence by sentence (Chrome stops one long
   // utterance after ~15 s), a sentence that fails is skipped (and read once more in the default voice), never the break
@@ -290,7 +313,7 @@ function paint() {
     bar = document.createElement('div'); bar.className = 'radio-hud hidden'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Radio');
     bar.innerHTML = '<button class="rh-b" data-d="-1" title="Previous station" aria-label="Previous station">◀</button><div class="rh-t"><b class="rh-s"></b><span class="rh-n"></span></div><button class="rh-b" data-d="1" title="Next station (Shift+R)" aria-label="Next station">▶</button><button class="rh-b rh-off" title="Radio on or off (R)" aria-label="Radio on or off">⏻</button>';
     bar.insertAdjacentHTML('beforeend', '<button class="rh-b rh-set hidden" title="This station: what it plays, its hosts, its name" aria-label="Station settings">⚙</button>');
-    bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('rh-set')) { if (room) import('../ui/station-panel.js').then(M => M.openStation(app, room.st.id)); return; } if (room) return; if (b.classList.contains('rh-off')) setOn(!on); else step(Number(b.dataset.d)); });
+    bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('rh-set')) { if (room) import('../ui/station-panel.js').then(M => M.openStation(app, room.st.id)); return; } if (room || household) return; if (b.classList.contains('rh-off')) setOn(!on); else step(Number(b.dataset.d)); });
     (document.getElementById('ui') || document.body).appendChild(bar);
     // phones: a 📻 button under the map slides the panel open; it tucks away again after a few seconds untouched
     btn = document.createElement('button'); btn.className = 'radio-btn hidden'; btn.title = 'Radio'; btn.setAttribute('aria-label', 'Radio'); btn.textContent = '📻';
@@ -303,11 +326,11 @@ function paint() {
   btn.classList.toggle('on', !!playingSt());
   if (!inside) return;
   const st = playingSt();   // (the station that plays: the panel never says off over it)
-  bar.classList.toggle('rh-studio', !!room);   // (in its studio: the station is fixed, no ◀ ▶ ⏻; ⚙ its settings for administrators)
+  bar.classList.toggle('rh-studio', !!room || !!household);   // (in its studio: the station is fixed, no ◀ ▶ ⏻; ⚙ its settings for administrators)
   bar.querySelector('.rh-set').classList.toggle('hidden', !room || !['owner', 'admin'].includes(auth.me?.role));
   bar.style.setProperty('--rh', st?.color || '#888');
   bar.classList.toggle('off', !st);
-  bar.querySelector('.rh-s').textContent = st ? `${room ? '🎙️ In the studio · ' : ''}${st.freq} ${st.band} · ${st.name}` : 'Radio off';
+  bar.querySelector('.rh-s').textContent = st ? `${room ? '🎙️ In the studio · ' : household ? '🏠 Household radio · ' : ''}${st.freq} ${st.band} · ${st.name}` : 'Radio off';
   bar.querySelector('.rh-n').textContent = !st ? 'R or ⏻ turns it on' : level('radio') === 0 ? 'Volume at 0 (Settings → Sound → Radio)'
     : brk ? `🎙 ${(brk.line?.host || brk.b.host)?.name || 'The host'}: ${brk.line?.text || '…'}` : cur?.kind === 'song' ? `${cur.track.title || 'Untitled'}${cur.track.artist ? ` · ${cur.track.artist}` : ''}` : cur?.kind === 'ident' ? (R.hosts.get(st.id) || st.dj ? `${st.line} · with ${[...(R.hosts.get(st.id) || []).map(h => h.name), ...(st.dj ? [`DJ ${st.dj.name}`] : [])].join(', ')}` : st.line) : 'Tuning…';
   bar.querySelector('.rh-off').classList.toggle('on', !!st);

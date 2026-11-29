@@ -1816,6 +1816,7 @@ const radio = new Radio({ dataDir: DATA, music, agents, connections, dbs, world:
   broadcast: o => broadcast(o), log,
   complete: (c, req) => host.call('models', 'complete', { connectionId: String(c.id), config: c.config, secrets: connections.secretsFor(c.id), allowPrivate: connections.mayReachLocal(c), ...req }, { timeoutMs: (req.timeoutMs || 40000) + 5000 }) });
 addRadioRoutes(router, { radio, agents, perms, audit });
+app.radioStationExists = id => !!radio.station(id);   // receiver edits validate against the actual server station list
 radioSync = () => radio.syncStudios();   // (a studio placed or taken away: its station on or off the air at once)
 if (mind) mind.radio = radio;   // (a radio host's tools in its chats: its station's songs, server/mind/tools.js)
 if (agentWorldRef) agentWorldRef.radio = radio;

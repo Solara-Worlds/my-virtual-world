@@ -13,6 +13,7 @@
 import crypto from 'node:crypto';
 import { RNG } from '../../shared/rng.js';
 import { CATALOG, TYPE_LIST } from '../../shared/catalog.js';
+import { normalizeReceiver } from '../../shared/household-radio.js';
 import { aboChoiceOk } from '../../shared/abo-replace.js';
 import { checkOn, cleanOn, refitOn, keepOn, surfacesOf, ON_LEVEL_MAX } from '../../shared/surfaces.js';
 import { storeKindOk } from '../../shared/store-goods.js';
@@ -188,6 +189,7 @@ export class Editor {
     }
     switch (o.op) {
       case 'item.add': case 'item.move': case 'item.del': case 'item.tint': case 'item.sign': case 'item.look': case 'item.on': return this.itemOp(o, st);
+      case 'item.radio': return this.radioOp(o, st);
       case 'wall.add': case 'wall.del': case 'wall.door': case 'wall.edit': return this.wallOp(o, st);
       case 'lvl.clear': case 'lvl.regen': case 'lvl.reset': case 'lvl.apply': case 'lvl.theme': return this.levelOp(o, st);
       case 'lvl.name': return this.levelName(o, st);
@@ -563,6 +565,27 @@ export class Editor {
       if (!st.soft.has(ctx)) st.soft.set(ctx, []);
       st.soft.get(ctx).push({ b: B.idx, f, id, pts });
     });
+  }
+  /** Change a single physical receiver, through the same lot-rights/edit transaction as furniture.
+   * Validate before editable(): a refused request must not split a shared floor or mark it changed.
+   * The state is stored with the item; deletion removes it, moves preserve it. */
+  radioOp(o, st) {
+    if (o.scope !== undefined || ![o.b, o.f, o.id].every(Number.isSafeInteger) ||
+        o.b < 0 || o.f < 0 || o.id < 1) throw new Error('Choose one radio on one floor');
+    const B = this.bld(o.b), f = this.floorOf(B, o.f), lv = B.lv[f];
+    const L = this.world.levels[lv], item = L?.items?.find(i => i.id === o.id);
+    if (B.type === 'park' || item?.t !== 'household_radio' || item.mod) throw new Error('No standalone household radio here');
+    // The editor's copy-on-write helper only counts references in this building. Refuse unexpected
+    // cross-building aliases rather than mutating a different property.
+    if (this.world.buildings.some(other => other && !other.gone && other !== B && other.lv?.includes(lv)))
+      throw new Error('This layout is shared across buildings; make this floor independent first');
+    const state = normalizeReceiver(o.radio, id => this.app.radioStationExists?.(id) === true);
+    const nextLv = this.editable(B, f, undefined, st, { byHand: false, furniture: true });
+    const it = this.world.levels[nextLv].items.find(i => i.id === o.id);
+    this.touch(st, `i:${nextLv}:${it.id}`);
+    it.radio = state;
+    this.note(st, `Set household radio · ${floorName(B, f)}`, { b: B.idx, f });
+    return { id: it.id, lv: nextLv, radio: state };
   }
   itemOp(o, st) {
     const B = this.bld(o.b), f = this.floorOf(B, o.f);
